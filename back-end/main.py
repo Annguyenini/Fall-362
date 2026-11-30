@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, HTTPException, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from psycopg2.extensions import connection as Connection
-from pydantic import BaseModel, Field, PositiveInt, ValidationError
+from pydantic import BaseModel, Field, NonNegativeInt, PositiveInt, ValidationError
 
 from db import get_db
 
@@ -75,10 +75,13 @@ class InventoryImport(BaseModel):
     items: list[ImportItem]
     stock: list[ImportStock]
 
-
 #model for discount
 class DiscountStock(BaseModel):
     discount_percent: Decimal = Field(max_digits=5, decimal_places=2, ge=0,le=100)
+
+#model for low quantity alert threshold
+class QuantityThreshold(BaseModel):
+    quantity_threshold: NonNegativeInt
 
 @app.get("/")
 async def root():
@@ -198,6 +201,7 @@ def get_inventory_items(conn: DbConn):
                 stock.sku, 
                 item.title,
                 stock.quantity, 
+                stock.quantity_threshold,
                 item.price AS original_price,
                 stock.discount_percent,
                 ROUND(item.price::numeric * (1 - discount_percent/100),2) AS discount_price,
@@ -227,6 +231,7 @@ def get_items_in_inventory(inventory_id: str, conn: DbConn):
                 stock.sku, 
                 item.title,
                 stock.quantity, 
+                stock.quantity_threshold,
                 item.price AS original_price,
                 stock.discount_percent,
                 ROUND(item.price::numeric * (1 - discount_percent/100),2) AS discount_price,
@@ -392,4 +397,49 @@ def discount_stock(conn: DbConn, inventory_id: str, sku: int, body: DiscountStoc
             "message": "Discount Applied Successfully",
             "stock": updated_stock
         }
-    
+
+#update quantity threshold
+@app.patch("/inventory/{inventory_id}/{sku}/threshold")
+def set_quantity_threshold(conn: DbConn, inventory_id: str, sku: int, body: QuantityThreshold):
+    with conn.cursor() as cur:
+        cur.execute(
+            '''
+            UPDATE inventory
+            SET quantity_threshold = %s
+            WHERE inventory_id = %s AND sku = %s
+            RETURNING inventory_id, sku, quantity, quantity_threshold;
+            ''',
+            (body.quantity_threshold, inventory_id, sku,)
+        )
+        updated_stock = cur.fetchone()
+        if not updated_stock:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No stock found for sku {sku} at this inventory"
+            )
+        return {
+            "message": "Low quantity threshold updated successfully",
+            "stock": updated_stock
+        }
+
+#return low stock report in all inventories
+@app.get("/inventory/low-stock")
+def get_low_stock(conn: DbConn):
+    with conn.cursor() as cur:
+        cur.execute(
+            '''
+            SELECT 
+                inventory.inventory_id,
+                inventories.location,
+                inventory.sku,
+                items.title,
+                inventory.quantity,
+                inventory.quantity_threshold
+            FROM inventory
+            JOIN items ON inventory.sku = items.sku
+            JOIN inventories ON inventory.inventory_id = inventories.inventory_id
+            WHERE inventory.quantity_threshold > 0 
+            AND inventory.quantity <= inventory.quantity_threshold
+            ORDER BY inventories.location, inventory.sku
+            ''')
+        return cur.fetchall()
