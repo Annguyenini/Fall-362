@@ -196,19 +196,19 @@ def delete_inventory(inventory_id: str, conn: DbConn):
 def get_inventory_items(conn: DbConn):
     with conn.cursor() as cur:
         cur.execute(
-            '''SELECT 
-                stock.inventory_id, 
-                stock.sku, 
+            '''SELECT
+                stock.inventory_id,
+                stock.sku,
                 item.title,
-                stock.quantity, 
+                stock.quantity,
                 stock.quantity_threshold,
                 item.price AS original_price,
                 stock.discount_percent,
                 ROUND(item.price::numeric * (1 - discount_percent/100),2) AS discount_price,
-                stock.shelf, 
-                stock.time_added,                 
+                stock.shelf,
+                stock.time_added,
                 stock.time_alert
-            FROM inventory AS stock 
+            FROM inventory AS stock
             JOIN items AS item ON stock.sku = item.sku
             ORDER BY stock.inventory_id, stock.sku;''')
         return cur.fetchall()
@@ -226,19 +226,19 @@ def get_items_in_inventory(inventory_id: str, conn: DbConn):
         #Get stock rows for inventory with matching inventory_id
         #Join item information with stock information
         cur.execute(
-            '''SELECT 
-                stock.inventory_id, 
-                stock.sku, 
+            '''SELECT
+                stock.inventory_id,
+                stock.sku,
                 item.title,
-                stock.quantity, 
+                stock.quantity,
                 stock.quantity_threshold,
                 item.price AS original_price,
                 stock.discount_percent,
                 ROUND(item.price::numeric * (1 - discount_percent/100),2) AS discount_price,
-                stock.shelf, 
-                stock.time_added,                 
+                stock.shelf,
+                stock.time_added,
                 stock.time_alert
-            FROM inventory AS stock 
+            FROM inventory AS stock
             JOIN items AS item ON stock.sku = item.sku
             WHERE stock.inventory_id = %s
             ORDER BY stock.sku''', (inventory_id,))
@@ -336,7 +336,7 @@ async def import_inventory(conn: DbConn, file: UploadFile):
             "INSERT INTO inventories (inventory_id, location) VALUES (%s, %s);",
             (new_id, body.location),
         )
- 
+
         for item in body.items:
             cur.execute(
                 "INSERT INTO items (sku,title,price) VALUES (%s, %s, %s) "
@@ -354,7 +354,7 @@ async def import_inventory(conn: DbConn, file: UploadFile):
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                     detail=f"Stock references SKUs not in the catalog: {missing}",
                 )
- 
+
         for s in body.stock:
             cur.execute(
                 "INSERT INTO inventory "
@@ -365,7 +365,7 @@ async def import_inventory(conn: DbConn, file: UploadFile):
                 "shelf = EXCLUDED.shelf, time_added = now(), time_alert = now();",
                 (new_id, s.sku, s.quantity, s.shelf),
             )
- 
+
         return {
             "message": "Inventory imported successfully",
             "inventory_id": new_id,
@@ -428,7 +428,7 @@ def get_low_stock(conn: DbConn):
     with conn.cursor() as cur:
         cur.execute(
             '''
-            SELECT 
+            SELECT
                 inventory.inventory_id,
                 inventories.location,
                 inventory.sku,
@@ -438,7 +438,7 @@ def get_low_stock(conn: DbConn):
             FROM inventory
             JOIN items ON inventory.sku = items.sku
             JOIN inventories ON inventory.inventory_id = inventories.inventory_id
-            WHERE inventory.quantity_threshold > 0 
+            WHERE inventory.quantity_threshold > 0
             AND inventory.quantity <= inventory.quantity_threshold
             ORDER BY inventories.location, inventory.sku
             ''')
