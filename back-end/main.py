@@ -69,11 +69,14 @@ class ImportStock(BaseModel):
     quantity: PositiveInt
     shelf: str
 
-#model to import the whole inventory
-class InventoryImport(BaseModel):
-    location: str
+#model to import items + stock into an inventory that already exists
+class InventoryItemsImport(BaseModel):
     items: list[ImportItem]
     stock: list[ImportStock]
+
+#model to import items catalog
+class ItemsImport(BaseModel):
+    items: list[ImportItem]
 
 #model for discount
 class DiscountStock(BaseModel):
@@ -196,19 +199,19 @@ def delete_inventory(inventory_id: str, conn: DbConn):
 def get_inventory_items(conn: DbConn):
     with conn.cursor() as cur:
         cur.execute(
-            '''SELECT 
-                stock.inventory_id, 
-                stock.sku, 
+            '''SELECT
+                stock.inventory_id,
+                stock.sku,
                 item.title,
-                stock.quantity, 
+                stock.quantity,
                 stock.quantity_threshold,
                 item.price AS original_price,
                 stock.discount_percent,
                 ROUND(item.price::numeric * (1 - discount_percent/100),2) AS discount_price,
-                stock.shelf, 
-                stock.time_added,                 
+                stock.shelf,
+                stock.time_added,
                 stock.time_alert
-            FROM inventory AS stock 
+            FROM inventory AS stock
             JOIN items AS item ON stock.sku = item.sku
             ORDER BY stock.inventory_id, stock.sku;''')
         return cur.fetchall()
@@ -226,19 +229,19 @@ def get_items_in_inventory(inventory_id: str, conn: DbConn):
         #Get stock rows for inventory with matching inventory_id
         #Join item information with stock information
         cur.execute(
-            '''SELECT 
-                stock.inventory_id, 
-                stock.sku, 
+            '''SELECT
+                stock.inventory_id,
+                stock.sku,
                 item.title,
-                stock.quantity, 
+                stock.quantity,
                 stock.quantity_threshold,
                 item.price AS original_price,
                 stock.discount_percent,
                 ROUND(item.price::numeric * (1 - discount_percent/100),2) AS discount_price,
-                stock.shelf, 
-                stock.time_added,                 
+                stock.shelf,
+                stock.time_added,
                 stock.time_alert
-            FROM inventory AS stock 
+            FROM inventory AS stock
             JOIN items AS item ON stock.sku = item.sku
             WHERE stock.inventory_id = %s
             ORDER BY stock.sku''', (inventory_id,))
@@ -311,8 +314,8 @@ def remove_stock(inventory_id: str, sku: int, conn:DbConn):
 
 
 #import inventory
-@app.post("/import", status_code=status.HTTP_201_CREATED)
-async def import_inventory(conn: DbConn, file: UploadFile):
+@app.post("/inventory/{inventory_id}/import", status_code=status.HTTP_201_CREATED)
+async def import_inventory(inventory_id: str, conn: DbConn, file: UploadFile):
     #read uploaded file bytes and parse as json
     raw = await file.read()
     try:
@@ -324,19 +327,25 @@ async def import_inventory(conn: DbConn, file: UploadFile):
         )
     #validate with pydantic model
     try:
-        body = InventoryImport(**data)
+        body = InventoryItemsImport(**data)
     except ValidationError as e:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=e.errors(),
         )
-    new_id = str(uuid.uuid4())
     with conn.cursor() as cur:
+        #the chosen inventory must already exist
         cur.execute(
-            "INSERT INTO inventories (inventory_id, location) VALUES (%s, %s);",
-            (new_id, body.location),
+            "SELECT inventory_id FROM inventories WHERE inventory_id = %s;",
+            (inventory_id,),
         )
- 
+        if not cur.fetchone():
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Inventory {inventory_id} does not exist.",
+            )
+
+        #upsert items
         for item in body.items:
             cur.execute(
                 "INSERT INTO items (sku,title,price) VALUES (%s, %s, %s) "
@@ -344,6 +353,7 @@ async def import_inventory(conn: DbConn, file: UploadFile):
                 (item.sku, item.title, item.price),
             )
 
+        #sku must exist in items table
         stock_skus = {s.sku for s in body.stock}
         if stock_skus:
             cur.execute("SELECT sku FROM items WHERE sku = ANY(%s);", (list(stock_skus),))
@@ -354,7 +364,8 @@ async def import_inventory(conn: DbConn, file: UploadFile):
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                     detail=f"Stock references SKUs not in the catalog: {missing}",
                 )
- 
+
+        #add stock to chosen inventory
         for s in body.stock:
             cur.execute(
                 "INSERT INTO inventory "
@@ -363,17 +374,15 @@ async def import_inventory(conn: DbConn, file: UploadFile):
                 "ON CONFLICT (inventory_id, sku) DO UPDATE "
                 "SET quantity = inventory.quantity + EXCLUDED.quantity, "
                 "shelf = EXCLUDED.shelf, time_added = now(), time_alert = now();",
-                (new_id, s.sku, s.quantity, s.shelf),
+                (inventory_id, s.sku, s.quantity, s.shelf),
             )
- 
-        return {
-            "message": "Inventory imported successfully",
-            "inventory_id": new_id,
-            "location": body.location,
-            "items_received": len(body.items),
-            "stock_rows_received": len(body.stock),
-        }
 
+    return {
+        "message": "Inventory imported successfully",
+        "inventory_id": inventory_id,
+        "items_received": len(body.items),
+        "stock_rows_received": len(body.stock),
+    }
 
 #apply discount to stock
 @app.patch("/inventory/{inventory_id}/{sku}/discount")
@@ -428,7 +437,7 @@ def get_low_stock(conn: DbConn):
     with conn.cursor() as cur:
         cur.execute(
             '''
-            SELECT 
+            SELECT
                 inventory.inventory_id,
                 inventories.location,
                 inventory.sku,
@@ -438,8 +447,47 @@ def get_low_stock(conn: DbConn):
             FROM inventory
             JOIN items ON inventory.sku = items.sku
             JOIN inventories ON inventory.inventory_id = inventories.inventory_id
-            WHERE inventory.quantity_threshold > 0 
+            WHERE inventory.quantity_threshold > 0
             AND inventory.quantity <= inventory.quantity_threshold
             ORDER BY inventories.location, inventory.sku
             ''')
         return cur.fetchall()
+
+#import items catalog
+@app.post("/items/import", status_code=status.HTTP_201_CREATED)
+async def import_items(conn: DbConn, file: UploadFile):
+    #read uploaded file bytes and parse as json
+    raw = await file.read()
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid json file",
+        )
+    #validate with pydantic model
+    try:
+        body = ItemsImport(**data)
+    except ValidationError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=e.errors(),
+        )
+    inserted = 0
+    with conn.cursor() as cur:
+        for item in body.items:
+            #insert into table + skipped duplicate returns nothing
+            cur.execute(
+                "INSERT INTO items (sku, title, price) VALUES (%s, %s, %s) "
+                "ON CONFLICT (sku) DO NOTHING "
+                "RETURNING sku;",
+                (item.sku, item.title, item.price),
+            )
+            if cur.fetchone():
+                inserted += 1
+    return {
+        "message": "Items imported successfully",
+        "items_received": len(body.items),
+        "items_inserted": inserted,
+        "items_skipped": len(body.items) - inserted,
+    }
