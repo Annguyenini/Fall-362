@@ -1,0 +1,33 @@
+name: Deploy database
+
+on:
+  push:
+    branches:
+      - database
+
+jobs:
+  deploy-database:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Deploy database over SSH
+        uses: appleboy/ssh-action@v1
+        env:
+          REPO_PATH: Fall-362
+          DEPLOY_BRANCH: ${{ github.ref_name }}
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          key: ${{ secrets.PEM }}
+          port: ${{ secrets.PORT }}
+          envs: REPO_PATH,DEPLOY_BRANCH
+          script: |
+            set -e
+            cd "$REPO_PATH"
+            git fetch origin "$DEPLOY_BRANCH"
+            git reset --hard "origin/$DEPLOY_BRANCH"
+
+            cd database
+            docker compose -f docker-compose_test.yaml up -d --build
