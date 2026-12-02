@@ -1,15 +1,14 @@
-import json
 import uuid
 from datetime import datetime
 from decimal import Decimal
 from typing import Annotated
 
 import psycopg2
-from fastapi import Depends, FastAPI, HTTPException, UploadFile, status
+from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from psycopg2.extensions import connection as Connection
-from pydantic import BaseModel, Field, NonNegativeInt, PositiveInt, ValidationError
+from pydantic import BaseModel, Field, NonNegativeInt, PositiveInt
 
 from db import get_db
 
@@ -315,24 +314,7 @@ def remove_stock(inventory_id: str, sku: int, conn:DbConn):
 
 #import inventory
 @app.post("/inventory/{inventory_id}/import", status_code=status.HTTP_201_CREATED)
-async def import_inventory(inventory_id: str, conn: DbConn, file: UploadFile):
-    #read uploaded file bytes and parse as json
-    raw = await file.read()
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid json file",
-        )
-    #validate with pydantic model
-    try:
-        body = InventoryItemsImport(**data)
-    except ValidationError as e:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=e.errors(),
-        )
+def import_inventory(inventory_id: str, body: InventoryItemsImport, conn: DbConn):
     with conn.cursor() as cur:
         #the chosen inventory must already exist
         cur.execute(
@@ -455,24 +437,7 @@ def get_low_stock(conn: DbConn):
 
 #import items catalog
 @app.post("/items/import", status_code=status.HTTP_201_CREATED)
-async def import_items(conn: DbConn, file: UploadFile):
-    #read uploaded file bytes and parse as json
-    raw = await file.read()
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid json file",
-        )
-    #validate with pydantic model
-    try:
-        body = ItemsImport(**data)
-    except ValidationError as e:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=e.errors(),
-        )
+def import_items(body: ItemsImport, conn: DbConn):
     inserted = 0
     with conn.cursor() as cur:
         for item in body.items:
