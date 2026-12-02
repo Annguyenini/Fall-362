@@ -172,13 +172,14 @@ export default function ItemsTool({ inventoryId }: ItemsToolProps) {
         <table className="items-table">
           <thead>
             <tr>
-              <th scope="col">SKU</th>
+                  <th scope="col">Item</th>
               <th scope="col">Price</th>
               <th scope="col">Discounted price</th>
               <th scope="col">Quantity</th>
+                  <th scope="col">Threshold</th>
               <th scope="col">Shelf</th>
               <th scope="col">Added</th>
-              <th scope="col">Alert</th>
+              {/*<th scope="col">Alert</th>*/}
               <th scope="col"><span className="visually-hidden">Tools</span></th>
             </tr>
           </thead>
@@ -195,8 +196,13 @@ export default function ItemsTool({ inventoryId }: ItemsToolProps) {
                       aria-pressed={selectedSku === item.sku}
                       onClick={() => setSelectedSku((current) => current === item.sku ? null : item.sku)}
                     >
-                      {item.sku}
+                      {item.title ? `${item.title} (${item.sku})` : item.sku}
                     </button>
+                    {item.quantity < item.quantity_threshold && (
+                      <span className="item-stock-alert" role="status">
+                        Low stock
+                      </span>
+                    )}
                   </td>
                   <td>{item.original_price == null ? "—" : new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" }).format(Number(item.original_price))}</td>
                   <td>{item.discount_price == null ? "—" : new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" }).format(Number(item.discount_price))}</td>
@@ -211,9 +217,10 @@ export default function ItemsTool({ inventoryId }: ItemsToolProps) {
                     </button>
                     {/*{item.quantity*/}
                       </td>
+                  <td>{item.quantity_threshold}</td>
                   <td>{item.shelf ?? "—"}</td>
                   <td>{item.time_added ?? "—"}</td>
-                  <td>{item.time_alert ?? "—"}</td>
+                  {/*<td>{item.time_alert ?? "—"}</td>*/}
                   <td className="items-actions-cell">
                     <button
                       className="item-tools-trigger"
