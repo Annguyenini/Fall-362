@@ -4,6 +4,9 @@ export const GET_INVENTORIES_API = () => `${BASE_API}/inventories`;
 
 export const CREATE_INVENTORY_API = () => `${BASE_API}/inventories`;
 
+export const DELETE_INVENTORY_API = (inventory_id: string) =>
+  `${BASE_API}/inventories/${encodeURIComponent(inventory_id)}`;
+
 export const GET_ITEM_API = (sku: number) => `${BASE_API}/item/${sku}`;
 
 export const GET_ALL_ITEMS_API = () => `${BASE_API}/items`;

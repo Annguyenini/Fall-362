@@ -19,6 +19,8 @@ export default function Home() {
   const [inventories, setInventories] = useState<Inventory[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deletingInventoryId, setDeletingInventoryId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -28,6 +30,21 @@ export default function Home() {
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, []);
+
+  async function handleDeleteInventory(inventory: Inventory) {
+    if (!window.confirm(`Delete the ${inventory.location} inventory? This will remove its stock records.`)) return;
+
+    setDeletingInventoryId(inventory.inventory_id);
+    setDeleteError(null);
+    try {
+      await inventoryController.deleteInventory(inventory.inventory_id);
+      setInventories((current) => current.filter((item) => item.inventory_id !== inventory.inventory_id));
+    } catch (deleteErr: unknown) {
+      setDeleteError(deleteErr instanceof Error ? deleteErr.message : "Could not delete inventory.");
+    } finally {
+      setDeletingInventoryId(null);
+    }
+  }
 
   return (
     <>
@@ -80,19 +97,29 @@ export default function Home() {
           </div>
           {loading ? <p role="status">Loading inventories…</p> : null}
           {error ? <p className="status-msg" role="alert">{error}</p> : null}
+          {deleteError ? <p className="status-msg" role="alert">{deleteError}</p> : null}
           {!loading && !error && inventories.length === 0 ? <p>No inventories found.</p> : null}
           {!loading && !error && inventories.length > 0 ? (
             <div className="inventory-cards">
               {inventories.map((inventory) => (
-                <Link
-                  className="inventory-card"
-                  key={inventory.inventory_id}
-                  to={`/inventory?inventory_id=${encodeURIComponent(inventory.inventory_id)}`}
-                >
-                  <span className="inventory-card-label">Inventory location</span>
-                  <strong>{inventory.location}</strong>
-                  <span className="inventory-card-action">View inventory <span aria-hidden="true">→</span></span>
-                </Link>
+                <article className="inventory-card" key={inventory.inventory_id}>
+                  <Link
+                    className="inventory-card-link"
+                    to={`/inventory?inventory_id=${encodeURIComponent(inventory.inventory_id)}`}
+                  >
+                    <span className="inventory-card-label">Inventory location</span>
+                    <strong>{inventory.location}</strong>
+                    <span className="inventory-card-action">View inventory <span aria-hidden="true">→</span></span>
+                  </Link>
+                  <button
+                    className="inventory-delete-button"
+                    type="button"
+                    onClick={() => void handleDeleteInventory(inventory)}
+                    disabled={deletingInventoryId !== null}
+                  >
+                    {deletingInventoryId === inventory.inventory_id ? "Deleting…" : "Delete inventory"}
+                  </button>
+                </article>
               ))}
             </div>
           ) : null}

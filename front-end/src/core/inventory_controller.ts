@@ -32,6 +32,14 @@ class InventoryController{
   return (data.inventory ?? data) as { inventory_id: string; location: string };
 }
 
+  async deleteInventory(inventoryId: string): Promise<void> {
+    const response = await fetch(API.DELETE_INVENTORY_API(inventoryId), { method: "DELETE" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.detail ?? "Could not delete inventory.");
+    }
+  }
+
   async getItem(sku: number) {
     const response = await fetch(API.GET_ITEM_API(sku), { method: "GET" });
     if (!response.ok) {
