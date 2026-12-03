@@ -2,6 +2,10 @@ import { InventoryStock } from '../data-shapes/inventory-stock'
 import * as API from './API/api'
 
 export type CatalogItem = { sku: number; title: string; price: number };
+export type InventoryImportPayload = {
+  items: CatalogItem[];
+  stock: { sku: number; quantity: number; shelf: string }[];
+};
 
 class InventoryController{
   // this class will manage calling backend feature related to a specific InventoryController
@@ -55,6 +59,24 @@ class InventoryController{
     return data.item as CatalogItem;
   }
 
+  async importCatalogItems(items: CatalogItem[]) {
+    const response = await fetch(API.IMPORT_CATALOG_ITEMS_API(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.detail ?? "Could not import catalog items.");
+    }
+    return data as {
+      message: string;
+      items_received: number;
+      items_inserted: number;
+      items_skipped: number;
+    };
+  }
+
   async deleteCatalogItem(sku: number): Promise<void> {
     const response = await fetch(API.DELETE_ITEM_API(sku), { method: "DELETE" });
     const data = await response.json();
@@ -95,7 +117,17 @@ class InventoryController{
       throw new Error(data.detail ?? "Could not set item new quantity.");
     }
   }
-
+  async modifyThreshold(inventoryId: string, sku: number, quantity_threshold:number): Promise<void> {
+    const response = await fetch(API.MODIFY_THRESHOLD(inventoryId, sku), {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({quantity_threshold}),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.detail ?? "Could not set item new quantity threshold.");
+    }
+  }
   async getInventoryItems(inventory_id: string) {
     try {
       const response = await fetch(API.GET_ITEMS_FROM_INVENTORY_API(inventory_id), ({
@@ -139,6 +171,19 @@ class InventoryController{
       "data": data,
         "error":null
     }
+  }
+
+  async importInventoryItems(inventoryId: string, payload: InventoryImportPayload) {
+    const response = await fetch(API.IMPORT_INVENTORY_ITEMS_API(inventoryId), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.detail ?? "Could not import inventory items.");
+    }
+    return data as { message: string; items_received: number; stock_rows_received: number };
   }
 
 }

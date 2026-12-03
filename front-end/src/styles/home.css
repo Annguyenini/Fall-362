@@ -179,6 +179,11 @@ nav a[aria-current="page"] { border-bottom-color: var(--signal); }
 .item-create-card,
 .catalog-section { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .item-create-card { margin-bottom: 1rem; padding: 1.25rem; }
+.catalog-import-card { margin-top: 1rem; }
+.catalog-import-label { display: block; margin: 0.8rem 0 0.35rem; font-size: 0.85rem; font-weight: 600; }
+.catalog-import-input { display: block; width: 100%; box-sizing: border-box; padding: 0.7rem; border: 1px dashed var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); font: inherit; }
+.catalog-import-summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; }
+.catalog-import-preview { margin-top: 1rem; }
 .item-create-card h2,
 .catalog-toolbar h2 { margin: 0; font-family: var(--font-head); font-size: 1.2rem; font-weight: 700; }
 .item-create-form { display: grid; grid-template-columns: 0.8fr 1.5fr 0.8fr auto; align-items: end; gap: 0.9rem; margin-top: 1rem; }
