@@ -276,18 +276,7 @@
   background: rgba(255, 235, 120, 0.3);
   text-decoration-color: currentColor;
 }
-.item-quantity-button {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-  text-decoration-color: #888;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
+
 
 .item-stock-alert {
   display: inline-block;
@@ -321,6 +310,28 @@
 }
 
 .item-quantity-button:focus-visible {
+  outline: 2px solid #4285f4;
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+.item-quantity-threshold-button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-color: #888;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+.item-quantity-threshold-button:hover {
+  background: rgba(120, 200, 255, 0.2);
+  text-decoration-color: currentColor;
+}
+
+.item-quantity-threshold-button:focus-visible {
   outline: 2px solid #4285f4;
   outline-offset: 3px;
   border-radius: 2px;
@@ -456,6 +467,29 @@
 
 .item-tools-remove:hover:not(:disabled) { background: rgba(255, 235, 120, 0.3); }
 .item-tools-remove:disabled { opacity: 0.6; cursor: wait; }
+
+.import-items-tool {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px;
+  border: 1px solid #aaa;
+  border-radius: 14px;
+  text-align: left;
+}
+
+.import-items-tool > p { margin: 8px 0 18px; color: #777; font-size: 14px; }
+.import-csv-label { display: block; margin-bottom: 7px; font-size: 13px; font-weight: 600; }
+.import-csv-input { display: block; width: 100%; box-sizing: border-box; padding: 12px; border: 1px dashed #aaa; border-radius: 8px; }
+.import-csv-file-name { margin-top: 8px; color: #777; font-size: 13px; overflow-wrap: anywhere; }
+.import-csv-preview { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; }
+.import-csv-table-wrap { margin-top: 16px; }
+.import-csv-preview button { padding: 10px 16px; border: 0; border-radius: 8px; background: #222; color: #fff; font: inherit; cursor: pointer; }
+.import-csv-preview button:disabled { cursor: wait; opacity: 0.6; }
+
+@media (max-width: 560px) {
+  .import-items-tool { padding: 18px; }
+  .import-csv-preview { align-items: stretch; flex-direction: column; }
+}
 
 /* ADD ITEM TOOL */
 .add-item-page {

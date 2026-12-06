@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import "../styles/inventory.css";
 import ItemsTool from "./tools/items_tool";
 import AddItem from "./tools/add_item";
+import ImportItems from "./tools/import_items";
 
 type ToolProps = {
   inventoryId: string;
@@ -53,7 +54,12 @@ export function InventoryScreen({
       name: "add item",
       label: "add item",
       component: AddItem,
-    })
+    });
+    addTool({
+      name: "import items",
+      label: "Import CSV",
+      component: ImportItems,
+    });
   }, []);
 
   const selectedTool = tools.find(

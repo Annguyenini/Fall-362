@@ -147,6 +147,26 @@ export default function ItemsTool({ inventoryId }: ItemsToolProps) {
       setModifyingSku(null)
     }
   }
+  async function modifyingThreshold(item: InventoryStock) {
+    const new_quantity = Number(window.prompt(
+      "Enter a whole-number of new stock quantity:"
+    ));
+    if (!new_quantity || new_quantity==0) return
+    try {
+      if (new_quantity < 0) throw new Error("Can not set new quantity threshold to a negative number")
+      item.quantity_threshold= new_quantity
+      await inventory_controller.modifyThreshold(inventoryId, item.sku, new_quantity)
+      setActionSuccess(`Modified quantity threshold for SKU ${item.sku}.`);
+      setOpenMenuId(null);
+      setRefreshKey((current) => current + 1);
+    }
+    catch (err) {
+      setActionError(err instanceof Error ? err.message : "Could not modify quantity threshold");
+    }
+    finally {
+      setModifyingSku(null)
+    }
+  }
   if (itemsLoading && !result) {
     return <p role="status">Loading inventory items…</p>;
   }
@@ -216,8 +236,17 @@ export default function ItemsTool({ inventoryId }: ItemsToolProps) {
                       {item.quantity ?? 0}
                     </button>
                     {/*{item.quantity*/}
-                      </td>
-                  <td>{item.quantity_threshold}</td>
+                  </td>
+                  <td>
+                    <button
+                        className=".item-quantity-threshold-button"
+                        type="button"
+                        aria-label={`Modify quantity for SKU ${item.sku}`}
+                        onClick={() => modifyingThreshold(item)}
+                      >
+                        {item.quantity_threshold ?? 0}
+                    </button>
+                  </td>
                   <td>{item.shelf ?? "—"}</td>
                   <td>{item.time_added ?? "—"}</td>
                   {/*<td>{item.time_alert ?? "—"}</td>*/}

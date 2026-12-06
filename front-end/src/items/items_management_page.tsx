@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, NavLink } from "react-router-dom";
 import inventoryController, { type CatalogItem } from "../core/inventory_controller";
+import ImportItemsCsv from "./import_items_csv";
 import "../styles/home.css";
 
 export default function ItemsManagementPage() {
@@ -14,6 +15,11 @@ export default function ItemsManagementPage() {
   const [sku, setSku] = useState("");
   const [title, setTitle] = useState("");
   const [price, setPrice] = useState("");
+
+  async function reloadCatalog() {
+    const data = await inventoryController.getAllItems();
+    setItems(data);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -129,6 +135,8 @@ export default function ItemsManagementPage() {
             </button>
           </form>
         </section>
+
+        <ImportItemsCsv onImported={reloadCatalog} />
 
         {error && <p className="items-feedback items-feedback-error" role="alert">{error}</p>}
         {notice && <p className="items-feedback items-feedback-success" role="status">{notice}</p>}
